@@ -9,11 +9,13 @@ import com.ecommerce.backend.entity.User;
 import com.ecommerce.backend.exception.InvalidCredentialsException;
 import com.ecommerce.backend.repository.AdminRepository;
 import com.ecommerce.backend.repository.UserRepository;
+import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
-
+@RequiredArgsConstructor
 @Service
 public class AuthService {
 
@@ -21,16 +23,6 @@ public class AuthService {
     private final AdminRepository adminRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
-
-    public AuthService(UserRepository userRepository,
-                       AdminRepository adminRepository,
-                       PasswordEncoder passwordEncoder,
-                       JwtUtil jwtUtil) {
-        this.userRepository = userRepository;
-        this.adminRepository = adminRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtUtil = jwtUtil;
-    }
 
     // USER SIGNUP
     public void signup(SignupRequest request) {

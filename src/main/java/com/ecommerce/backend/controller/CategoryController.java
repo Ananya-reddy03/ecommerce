@@ -29,6 +29,7 @@ public class CategoryController {
         return "Root category created";
     }
 
+
     // ADMIN — CREATE CHILD CATEGORY
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/{parentId}/children")
@@ -38,6 +39,16 @@ public class CategoryController {
 
         categoryService.createChildCategory(parentId, request);
         return "Sub-category created";
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PutMapping("/{id}")
+    public String updateCategory(
+            @PathVariable Long id,
+            @Valid @RequestBody CategoryRequest request
+    ) {
+        categoryService.updateCategory(id, request);
+        return "Category updated successfully";
     }
 
     // USER + ADMIN — ROOT CATEGORIES

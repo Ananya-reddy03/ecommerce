@@ -6,13 +6,11 @@ import com.ecommerce.backend.dto.PlaceOrderRequest;
 import com.ecommerce.backend.entity.*;
 import com.ecommerce.backend.exception.BadRequestException;
 import com.ecommerce.backend.exception.ResourceNotFoundException;
-import com.ecommerce.backend.repository.AddressRepository;
-import com.ecommerce.backend.repository.CartRepository;
-import com.ecommerce.backend.repository.OrderRepository;
-import com.ecommerce.backend.repository.UserRepository;
+import com.ecommerce.backend.repository.*;
 import com.ecommerce.backend.security.SecurityUtil;
 
 import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,6 +19,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
+@RequiredArgsConstructor
 @Service
 public class OrderServiceImpl implements OrderService {
 
@@ -28,50 +27,33 @@ public class OrderServiceImpl implements OrderService {
     private final CartRepository cartRepository;
     private final AddressRepository addressRepository;
     private final UserRepository userRepository;
-
-    public OrderServiceImpl(
-            OrderRepository orderRepository,
-            CartRepository cartRepository,
-            AddressRepository addressRepository,
-            UserRepository userRepository
-    ) {
-        this.orderRepository = orderRepository;
-        this.cartRepository = cartRepository;
-        this.addressRepository = addressRepository;
-        this.userRepository = userRepository;
-    }
+    private final ProductRepository productRepository;
 
     // ================= USER → PLACE ORDER =================
     @Override
     @Transactional
     public OrderResponse placeOrder(PlaceOrderRequest request) {
 
-        // 1️⃣ Get logged-in user
         String email = SecurityUtil.getCurrentUserEmail();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        // 2️⃣ Validate address ownership
         Address address = addressRepository
                 .findByIdAndUserId(request.getAddressId(), user.getId())
-                .orElseThrow(() ->
-                        new BadRequestException("Invalid address"));
+                .orElseThrow(() -> new BadRequestException("Invalid address"));
 
-        // 3️⃣ Fetch cart
         Cart cart = cartRepository.findByUserId(user.getId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Cart not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Cart not found"));
 
         if (cart.getItems().isEmpty()) {
             throw new BadRequestException("Cart is empty");
         }
 
-        // 4️⃣ Create Order
         Order order = new Order();
         order.setUser(user);
+        order.setStatus(OrderStatus.PLACED);
 
-        // Address snapshot
+        // address snapshot
         order.setFullName(address.getFullName());
         order.setPhone(address.getPhone());
         order.setStreet(address.getStreet());
@@ -81,41 +63,85 @@ public class OrderServiceImpl implements OrderService {
         order.setPostalCode(address.getPostalCode());
         order.setCountry(address.getCountry());
 
-        List<OrderItem> orderItems = new ArrayList<>();
         BigDecimal totalAmount = BigDecimal.ZERO;
+        List<OrderItem> orderItems = new ArrayList<>();
 
-        // 5️⃣ Convert CartItem → OrderItem
         for (CartItem cartItem : cart.getItems()) {
 
             Product product = cartItem.getProduct();
+            int requestedQty = cartItem.getQuantity();
 
-            OrderItem orderItem = new OrderItem();
-            orderItem.setOrder(order);
-            orderItem.setProductId(product.getId());
-            orderItem.setProductName(product.getName());
-            orderItem.setPrice(product.getPrice());
-            orderItem.setQuantity(cartItem.getQuantity());
+            if (requestedQty > product.getQuantity()) {
+                throw new BadRequestException(
+                        "Insufficient stock for product: " + product.getName()
+                );
+            }
 
-            orderItems.add(orderItem);
+            // reduce stock
+            product.setQuantity(product.getQuantity() - requestedQty);
 
-            BigDecimal itemTotal =
-                    product.getPrice()
-                            .multiply(BigDecimal.valueOf(cartItem.getQuantity()));
+            OrderItem item = new OrderItem();
+            item.setOrder(order);
+            item.setProductId(product.getId());
+            item.setProductName(product.getName());
+            item.setPrice(product.getPrice());
+            item.setQuantity(requestedQty);
 
-            totalAmount = totalAmount.add(itemTotal);
+            orderItems.add(item);
+
+            totalAmount = totalAmount.add(
+                    product.getPrice().multiply(BigDecimal.valueOf(requestedQty))
+            );
         }
 
         order.setItems(orderItems);
         order.setTotalAmount(totalAmount);
 
-        // 6️⃣ Save order
         Order savedOrder = orderRepository.save(order);
 
-        // 7️⃣ Clear cart
         cart.getItems().clear();
         cartRepository.save(cart);
 
         return mapToResponse(savedOrder);
+    }
+
+
+    @Override
+    @Transactional
+    public void cancelOrder(Long orderId) {
+
+        String email = SecurityUtil.getCurrentUserEmail();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+
+        if (!order.getUser().getId().equals(user.getId())) {
+            throw new BadRequestException("Not allowed to cancel this order");
+        }
+
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new BadRequestException("Order already cancelled");
+        }
+
+        if (order.getStatus() == OrderStatus.DELIVERED) {
+            throw new BadRequestException("Delivered orders cannot be cancelled");
+        }
+
+        // restore stock
+        for (OrderItem item : order.getItems()) {
+
+            Product product = productRepository.findById(item.getProductId())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Product not found: " + item.getProductId()
+                            ));
+
+            product.setQuantity(product.getQuantity() + item.getQuantity());
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
     }
 
     // ================= USER → VIEW OWN ORDERS =================
@@ -200,4 +226,5 @@ public class OrderServiceImpl implements OrderService {
                 items
         );
     }
+
 }

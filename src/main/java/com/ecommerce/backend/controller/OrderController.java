@@ -29,6 +29,16 @@ public class OrderController {
         return orderService.placeOrder(request);
     }
 
+    // 2️⃣ USER → CANCEL ORDER
+    @PutMapping("/{orderId}/cancel")
+    @PreAuthorize("hasRole('USER')")
+    public String cancelOrder(@PathVariable Long orderId) {
+
+        orderService.cancelOrder(orderId);
+        return "Order cancelled successfully";
+    }
+
+
     // USER → VIEW OWN ORDERS
     @GetMapping("/my")
     @PreAuthorize("hasRole('USER')")

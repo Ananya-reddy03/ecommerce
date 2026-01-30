@@ -75,6 +75,9 @@ public class  SecurityConfig {
                         .requestMatchers("/api/orders/**")
                         .hasRole("ADMIN")
 
+                        .requestMatchers("/api/wishlist/**")
+                        .hasRole("USER")
+
                         // ================= FALLBACK =================
                         .anyRequest().authenticated()
                 )

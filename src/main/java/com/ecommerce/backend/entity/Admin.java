@@ -4,13 +4,14 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name="admin")
+@Table(name = "admin")
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
 @Builder
 public class Admin {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,40 +26,11 @@ public class Admin {
     @Column(nullable = false)
     private Role role;
 
-//    @PrePersist
-//    protected void onCreate() {
-//        this.role = Role.ROLE_ADMIN;
-//    }
-//
-//    public Long getId() {
-//        return id;
-//    }
-//
-//    public void setId(Long id) {
-//        this.id = id;
-//    }
-//
-//    public String getUsername() {
-//        return username;
-//    }
-//
-//    public void setUsername(String username) {
-//        this.username = username;
-//    }
-//
-//    public String getPassword() {
-//        return password;
-//    }
-//
-//    public void setPassword(String password) {
-//        this.password = password;
-//    }
-//
-//    public Role getRole() {
-//        return role;
-//    }
-//
-//    public void setRole(Role role) {
-//        this.role = role;
-//    }
+    // Safety net to avoid null role ever
+    @PrePersist
+    protected void onCreate() {
+        if (this.role == null) {
+            this.role = Role.ROLE_ADMIN;
+        }
+    }
 }

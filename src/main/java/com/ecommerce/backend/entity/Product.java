@@ -44,6 +44,9 @@ public class Product {
     @Column(nullable = false)
     private String imageUrl;
 
+    @Version
+    private Long version;
+
     // Product creation timestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

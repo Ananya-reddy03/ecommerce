@@ -11,6 +11,7 @@ import com.ecommerce.backend.repository.CartItemRepository;
 import com.ecommerce.backend.repository.CartRepository;
 import com.ecommerce.backend.repository.ProductRepository;
 import com.ecommerce.backend.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 
+@RequiredArgsConstructor
 @Service
 public class CartService {
 
@@ -26,17 +28,6 @@ public class CartService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
 
-    public CartService(
-            CartRepository cartRepository,
-            CartItemRepository cartItemRepository,
-            ProductRepository productRepository,
-            UserRepository userRepository
-    ) {
-        this.cartRepository = cartRepository;
-        this.cartItemRepository = cartItemRepository;
-        this.productRepository = productRepository;
-        this.userRepository = userRepository;
-    }
 
     // ✅ REAL USER ID FROM JWT
     private Long getCurrentUserId() {
@@ -83,7 +74,17 @@ public class CartService {
                     return newItem;
                 });
 
-        item.setQuantity(item.getQuantity() + quantity);
+        int availableStock = product.getQuantity();
+        int existingQty = item.getQuantity();
+        int requestedQty = quantity;
+
+        if (existingQty + requestedQty > availableStock) {
+            throw new BadRequestException(
+                    "Only " + availableStock + " items available in stock"
+            );
+        }
+
+        item.setQuantity(existingQty + requestedQty);
         cartItemRepository.save(item);
     }
 
@@ -134,6 +135,15 @@ public class CartService {
                 .findByIdAndCartUserId(itemId, userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Item not found"));
+
+        Product product = item.getProduct();
+        int availableStock = product.getQuantity();
+
+        if (quantity > availableStock) {
+            throw new BadRequestException(
+                    "Only " + availableStock + " items available in stock"
+            );
+        }
 
         item.setQuantity(quantity);
         cartItemRepository.save(item);

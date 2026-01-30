@@ -7,24 +7,26 @@ import com.ecommerce.backend.entity.OrderStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-public interface OrderService {
+    public interface OrderService {
 
-    // ================= USER =================
+        // ================= USER =================
 
-    OrderResponse placeOrder(PlaceOrderRequest request);
+        OrderResponse placeOrder(PlaceOrderRequest request);
 
-    Page<OrderResponse> getMyOrders(Pageable pageable);
+        Page<OrderResponse> getMyOrders(Pageable pageable);
 
-    // ================= ADMIN =================
+        void cancelOrder(Long orderId);
 
-    Page<OrderResponse> getAllOrders(Pageable pageable);
+        // ================= ADMIN =================
 
-    Page<OrderResponse> getOrdersByStatus(
-            OrderStatus status,
-            Pageable pageable
-    );
+        Page<OrderResponse> getAllOrders(Pageable pageable);
 
-    OrderResponse getOrderById(Long orderId);
+        Page<OrderResponse> getOrdersByStatus(
+                OrderStatus status,
+                Pageable pageable
+        );
 
-    void updateOrderStatus(Long orderId, OrderStatus status);
-}
+        OrderResponse getOrderById(Long orderId);
+
+        void updateOrderStatus(Long orderId, OrderStatus status);
+    }

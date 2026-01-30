@@ -9,22 +9,18 @@ import com.ecommerce.backend.repository.AddressRepository;
 import com.ecommerce.backend.repository.UserRepository;
 import com.ecommerce.backend.security.SecurityUtil;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
 
+@RequiredArgsConstructor
 @Service
 public class AddressServiceImpl implements AddressService {
 
     private final AddressRepository addressRepository;
     private final UserRepository userRepository;
-
-    public AddressServiceImpl(AddressRepository addressRepository,
-                              UserRepository userRepository) {
-        this.addressRepository = addressRepository;
-        this.userRepository = userRepository;
-    }
 
     private User getCurrentUser() {
 

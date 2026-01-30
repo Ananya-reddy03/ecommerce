@@ -3,9 +3,11 @@ package com.ecommerce.backend.entity;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 @Getter
 @Setter
@@ -19,146 +21,58 @@ public class Order {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 🔑 User who placed the order
-    @JsonIgnore
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private OrderStatus status;
 
+    @Column(nullable = false)
     private BigDecimal totalAmount;
 
-    // 📦 Order items
-    @OneToMany(
-            mappedBy = "order",
-            cascade = CascadeType.ALL,
-            orphanRemoval = true
-    )
-    private List<OrderItem> items;
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<OrderItem> items = new ArrayList<>();
 
-    // 📍 Address snapshot
+    public void addItem(OrderItem item) {
+        items.add(item);
+        item.setOrder(this);
+    }
+
+    // Address snapshot (explicit nullable)
+    @Column(nullable = true)
     private String fullName;
+
+    @Column(nullable = true)
     private String phone;
+
+    @Column(nullable = true)
     private String street;
+
+    @Column(nullable = true)
     private String landmark;
+
+    @Column(nullable = true)
     private String city;
+
+    @Column(nullable = true)
     private String state;
+
+    @Column(nullable = true)
     private String postalCode;
+
+    @Column(nullable = true)
     private String country;
 
+    @CreationTimestamp
+    @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @PrePersist
-    void onCreate() {
-        this.createdAt = LocalDateTime.now();
-        this.status = OrderStatus.PLACED;
+    public void prePersist() {
+        if (this.status == null) {
+            this.status = OrderStatus.PLACED;
+        }
     }
 }
-    // ===== getters & setters =====
-
-//    public Long getId() {
-//        return id;
-//    }
-//
-//    public User getUser() {
-//        return user;
-//    }
-//
-//    public void setUser(User user) {
-//        this.user = user;
-//    }
-//
-//    public OrderStatus getStatus() {
-//        return status;
-//    }
-//
-//    public void setStatus(OrderStatus status) {
-//        this.status = status;
-//    }
-//
-//    public BigDecimal getTotalAmount() {
-//        return totalAmount;
-//    }
-//
-//    public void setTotalAmount(BigDecimal totalAmount) {
-//        this.totalAmount = totalAmount;
-//    }
-//
-//    public List<OrderItem> getItems() {
-//        return items;
-//    }
-//
-//    public void setItems(List<OrderItem> items) {
-//        this.items = items;
-//    }
-//
-//    public String getFullName() {
-//        return fullName;
-//    }
-//
-//    public void setFullName(String fullName) {
-//        this.fullName = fullName;
-//    }
-//
-//    public String getPhone() {
-//        return phone;
-//    }
-//
-//    public void setPhone(String phone) {
-//        this.phone = phone;
-//    }
-//
-//    public String getStreet() {
-//        return street;
-//    }
-//
-//    public void setStreet(String street) {
-//        this.street = street;
-//    }
-//
-//    public String getLandmark() {
-//        return landmark;
-//    }
-//
-//    public void setLandmark(String landmark) {
-//        this.landmark = landmark;
-//    }
-//
-//    public String getCity() {
-//        return city;
-//    }
-//
-//    public void setCity(String city) {
-//        this.city = city;
-//    }
-//
-//    public String getState() {
-//        return state;
-//    }
-//
-//    public void setState(String state) {
-//        this.state = state;
-//    }
-//
-//    public String getPostalCode() {
-//        return postalCode;
-//    }
-//
-//    public void setPostalCode(String postalCode) {
-//        this.postalCode = postalCode;
-//    }
-//
-//    public String getCountry() {
-//        return country;
-//    }
-//
-//    public void setCountry(String country) {
-//        this.country = country;
-//    }
-//
-//    public LocalDateTime getCreatedAt() {
-//        return createdAt;
-//    }
-//}

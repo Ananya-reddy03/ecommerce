@@ -18,15 +18,20 @@ public class OrderItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "order_id", nullable = false)
     private Order order;
 
-    // Product snapshot
+    // 🔒 Snapshot fields (NO ENTITY RELATION)
+    @Column(name = "product_id", nullable = false)
     private Long productId;
-    private String productName;
-    private BigDecimal price;
-    private Integer quantity;
 
+    @Column(nullable = false)
+    private String productName;
+
+    @Column(nullable = false)
+    private BigDecimal price;
+
+    @Column(nullable = false)
+    private Integer quantity;
 }

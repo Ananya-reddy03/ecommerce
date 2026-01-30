@@ -8,6 +8,7 @@ import com.ecommerce.backend.exception.BadRequestException;
 import com.ecommerce.backend.exception.ResourceNotFoundException;
 import com.ecommerce.backend.repository.CategoryRepository;
 import com.ecommerce.backend.repository.ProductRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,7 @@ import java.util.UUID;
 import org.springframework.data.domain.*;
 import org.springframework.web.multipart.MultipartFile;
 
+@RequiredArgsConstructor
 @Service
 public class ProductService {
 
@@ -24,17 +26,9 @@ public class ProductService {
     private final CategoryRepository categoryRepository;
 
     @Value("${file.upload-dir}")
-    private String uploadDir; // e.g. C:/Users/ananya/ecommerce-images/uploads
+    private String uploadDir;
 
-    public ProductService(ProductRepository productRepository,
-                          CategoryRepository categoryRepository) {
-        this.productRepository = productRepository;
-        this.categoryRepository = categoryRepository;
-    }
-
-    // =========================
-    // ADMIN — ADD PRODUCT
-    // =========================
+    // ================= ADMIN — ADD PRODUCT =================
     public void addProduct(ProductRequest dto, MultipartFile image) throws IOException {
 
         if (image == null || image.isEmpty()) {
@@ -44,18 +38,14 @@ public class ProductService {
         Category category = categoryRepository.findById(dto.getCategoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
 
-        // 📁 Ensure directory exists
-        File productDir = new File(uploadDir + File.separator + "products");
+        File productDir = new File(uploadDir, "products");
         if (!productDir.exists()) {
             productDir.mkdirs();
         }
 
-        // 🖼 Save image
         String fileName = UUID.randomUUID() + "_" + image.getOriginalFilename();
         File destination = new File(productDir, fileName);
         image.transferTo(destination);
-
-        String imageUrl = "/uploads/products/" + fileName;
 
         Product product = new Product();
         product.setName(dto.getName());
@@ -63,14 +53,12 @@ public class ProductService {
         product.setPrice(dto.getPrice());
         product.setQuantity(dto.getQuantity());
         product.setCategory(category);
-        product.setImageUrl(imageUrl);
+        product.setImageUrl("/uploads/products/" + fileName);
 
         productRepository.save(product);
     }
 
-    // =========================
-    // USER + ADMIN — GET PRODUCTS
-    // =========================
+    // ================= USER + ADMIN — GET PRODUCTS =================
     public Page<ProductResponse> getProducts(
             Long categoryId,
             int page,
@@ -97,9 +85,7 @@ public class ProductService {
         return productPage.map(this::mapToDTO);
     }
 
-    // =========================
-    // ADMIN — UPDATE PRODUCT
-    // =========================
+    // ================= ADMIN — UPDATE PRODUCT =================
     public void updateProduct(Long id, ProductRequest dto, MultipartFile image) throws IOException {
 
         Product product = productRepository.findById(id)
@@ -114,21 +100,16 @@ public class ProductService {
         product.setQuantity(dto.getQuantity());
         product.setCategory(category);
 
-        // 🖼 Update image if provided
         if (image != null && !image.isEmpty()) {
 
             // delete old image
             if (product.getImageUrl() != null) {
-                File oldFile = new File(uploadDir + product.getImageUrl());
-                if (oldFile.exists()) {
-                    oldFile.delete();
-                }
+                File oldFile = new File(uploadDir + product.getImageUrl().replace("/uploads", ""));
+                if (oldFile.exists()) oldFile.delete();
             }
 
-            File productDir = new File(uploadDir + File.separator + "products");
-            if (!productDir.exists()) {
-                productDir.mkdirs();
-            }
+            File productDir = new File(uploadDir, "products");
+            if (!productDir.exists()) productDir.mkdirs();
 
             String fileName = UUID.randomUUID() + "_" + image.getOriginalFilename();
             File destination = new File(productDir, fileName);
@@ -140,28 +121,21 @@ public class ProductService {
         productRepository.save(product);
     }
 
-    // =========================
-    // ADMIN — DELETE PRODUCT
-    // =========================
+    // ================= ADMIN — DELETE PRODUCT =================
     public void deleteProduct(Long id) {
 
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
 
-        // delete image
         if (product.getImageUrl() != null) {
-            File imageFile = new File(uploadDir + product.getImageUrl());
-            if (imageFile.exists()) {
-                imageFile.delete();
-            }
+            File imageFile = new File(uploadDir + product.getImageUrl().replace("/uploads", ""));
+            if (imageFile.exists()) imageFile.delete();
         }
 
         productRepository.delete(product);
     }
 
-    // =========================
-    // MAPPER
-    // =========================
+    // ================= MAPPER =================
     private ProductResponse mapToDTO(Product product) {
 
         ProductResponse dto = new ProductResponse();
@@ -170,7 +144,6 @@ public class ProductService {
         dto.setDescription(product.getDescription());
         dto.setPrice(product.getPrice());
         dto.setQuantity(product.getQuantity());
-
         dto.setCategoryId(product.getCategory().getId());
         dto.setCategoryName(product.getCategory().getName());
         dto.setImageUrl(product.getImageUrl());

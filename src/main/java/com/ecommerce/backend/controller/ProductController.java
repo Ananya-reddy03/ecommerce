@@ -22,7 +22,7 @@ public class ProductController {
         this.productService = productService;
     }
 
-    // ================= USER + ADMIN =================
+    // USER + ADMIN
     @GetMapping
     public Page<ProductResponse> getProducts(
             @RequestParam(required = false) Long categoryId,
@@ -34,19 +34,18 @@ public class ProductController {
         return productService.getProducts(categoryId, page, size, sortBy, direction);
     }
 
-    // ================= ADMIN — ADD PRODUCT =================
+    // ADMIN — ADD PRODUCT
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('ADMIN')")
     public String addProduct(
             @RequestPart("product") @Valid ProductRequest dto,
             @RequestParam("image") MultipartFile image
     ) throws IOException {
-
         productService.addProduct(dto, image);
         return "Product added successfully";
     }
 
-    // ================= ADMIN — UPDATE PRODUCT =================
+    // ADMIN — UPDATE PRODUCT
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('ADMIN')")
     public String updateProduct(
@@ -54,12 +53,11 @@ public class ProductController {
             @RequestPart("product") @Valid ProductRequest dto,
             @RequestParam(value = "image", required = false) MultipartFile image
     ) throws IOException {
-
         productService.updateProduct(id, dto, image);
         return "Product updated successfully";
     }
 
-    // ================= ADMIN — DELETE PRODUCT =================
+    // ADMIN — DELETE PRODUCT
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public String deleteProduct(@PathVariable Long id) {

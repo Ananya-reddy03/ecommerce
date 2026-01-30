@@ -18,11 +18,11 @@ public class JwtUtil {
     private final long expirationTime;
 
     public JwtUtil(
-            @Value("${jwt.secret}") String secret,
+            @Value("${jwt.secret}") String secret,     //reads the values from application.yml and it injects values into secret and expiration and Runs this constructor ONCE at startup
             @Value("${jwt.expiration}") long expirationTime
     ) {
         this.secretKey =
-                Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+                Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));  //Key creation line
         this.expirationTime = expirationTime;
     }
 

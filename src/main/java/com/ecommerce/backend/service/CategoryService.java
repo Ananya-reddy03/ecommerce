@@ -7,23 +7,19 @@ import com.ecommerce.backend.exception.BadRequestException;
 import com.ecommerce.backend.exception.ResourceNotFoundException;
 import com.ecommerce.backend.repository.CategoryRepository;
 import com.ecommerce.backend.repository.ProductRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
+@RequiredArgsConstructor
 @Service
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
-
-    public CategoryService(CategoryRepository categoryRepository,
-                           ProductRepository productRepository) {
-        this.categoryRepository = categoryRepository;
-        this.productRepository = productRepository;
-    }
 
     // ================= ADMIN — CREATE ROOT CATEGORY =================
     public void createRootCategory(CategoryRequest request) {
@@ -38,6 +34,25 @@ public class CategoryService {
 
         categoryRepository.save(category);
     }
+
+    // ================= ADMIN — UPDATE CATEGORY =================
+    @Transactional
+    public void updateCategory(Long categoryId, CategoryRequest request) {
+
+        Category category = categoryRepository.findById(categoryId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Category not found"));
+
+        // Optional: prevent duplicate names
+        if (!category.getName().equalsIgnoreCase(request.getName())
+                && categoryRepository.existsByName(request.getName())) {
+            throw new BadRequestException("Category name already exists");
+        }
+
+        category.setName(request.getName());
+        categoryRepository.save(category);
+    }
+
 
     // ================= ADMIN — CREATE CHILD CATEGORY =================
     public void createChildCategory(Long parentId, CategoryRequest request) {

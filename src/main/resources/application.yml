@@ -25,6 +25,16 @@ spring:
       max-request-size: 5MB
 
 
+logging:
+  level:
+    org:
+      hibernate:
+        SQL: DEBUG
+        type:
+          descriptor:
+            sql:
+              BasicBinder: TRACE
+
 # ======================
 # FILE UPLOAD CONFIG (ROOT LEVEL ✅)
 # ======================
@@ -41,3 +51,8 @@ jwt:
 
 server:
   port: 8080
+
+
+
+
+
