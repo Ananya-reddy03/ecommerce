@@ -22,9 +22,7 @@ public class AddressController {
         this.addressService = addressService;
     }
 
-    // =====================
     // ADD ADDRESS
-    // =====================
     @PostMapping
     public AddressResponse addAddress(
             @RequestBody @Valid AddressRequest request) {

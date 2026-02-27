@@ -19,7 +19,7 @@ public class AuthController {
 
     public AuthController(AuthService authService) {
         this.authService = authService;
-    }
+    }  //constructer injection promotes immutability easier testing and no field injection pitfalls
 
     //user signup
     @PostMapping("/signup")

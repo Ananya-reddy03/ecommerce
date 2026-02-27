@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -28,7 +30,9 @@ public class ProductService {
     @Value("${file.upload-dir}")
     private String uploadDir;
 
-    // ================= ADMIN — ADD PRODUCT =================
+    // ======================================================
+    // ADMIN — ADD PRODUCT
+    // ======================================================
     public void addProduct(ProductRequest dto, MultipartFile image) throws IOException {
 
         if (image == null || image.isEmpty()) {
@@ -36,13 +40,16 @@ public class ProductService {
         }
 
         Category category = categoryRepository.findById(dto.getCategoryId())
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Category not found"));
 
+        // Ensure directory exists
         File productDir = new File(uploadDir, "products");
         if (!productDir.exists()) {
             productDir.mkdirs();
         }
 
+        // Save image
         String fileName = UUID.randomUUID() + "_" + image.getOriginalFilename();
         File destination = new File(productDir, fileName);
         image.transferTo(destination);
@@ -58,7 +65,9 @@ public class ProductService {
         productRepository.save(product);
     }
 
-    // ================= USER + ADMIN — GET PRODUCTS =================
+    // ======================================================
+    // USER + ADMIN — GET PRODUCTS (PARENT + CHILD LOGIC)
+    // ======================================================
     public Page<ProductResponse> getProducts(
             Long categoryId,
             int page,
@@ -72,27 +81,56 @@ public class ProductService {
                 : Sort.by(sortBy).ascending();
 
         Pageable pageable = PageRequest.of(page, size, sort);
+
         Page<Product> productPage;
 
-        if (categoryId != null) {
-            Category category = categoryRepository.findById(categoryId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
-            productPage = productRepository.findByCategory(category, pageable);
-        } else {
+        // 🔹 CASE 1: No category → ALL products
+        if (categoryId == null) {
             productPage = productRepository.findAll(pageable);
+        }
+        else {
+            Category category = categoryRepository.findById(categoryId)
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException("Category not found"));
+
+            // 🔹 CASE 2: Parent category → include all subcategories
+            if (category.getParent() == null) {
+
+                List<Category> categories = new ArrayList<>();
+                categories.add(category);
+
+                // Fetch direct children (MEN → PANTS, SHIRTS)
+                List<Category> subCategories =
+                        categoryRepository.findByParentId(category.getId());
+
+                categories.addAll(subCategories);
+
+                productPage =
+                        productRepository.findByCategoryIn(categories, pageable);
+            }
+            // 🔹 CASE 3: Leaf category (subcategory)
+            else {
+                productPage =
+                        productRepository.findByCategory(category, pageable);
+            }
         }
 
         return productPage.map(this::mapToDTO);
     }
 
-    // ================= ADMIN — UPDATE PRODUCT =================
-    public void updateProduct(Long id, ProductRequest dto, MultipartFile image) throws IOException {
+    // ======================================================
+    // ADMIN — UPDATE PRODUCT
+    // ======================================================
+    public void updateProduct(Long id, ProductRequest dto, MultipartFile image)
+            throws IOException {
 
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Product not found"));
 
         Category category = categoryRepository.findById(dto.getCategoryId())
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Category not found"));
 
         product.setName(dto.getName());
         product.setDescription(dto.getDescription());
@@ -102,14 +140,20 @@ public class ProductService {
 
         if (image != null && !image.isEmpty()) {
 
-            // delete old image
+            // Delete old image
             if (product.getImageUrl() != null) {
-                File oldFile = new File(uploadDir + product.getImageUrl().replace("/uploads", ""));
-                if (oldFile.exists()) oldFile.delete();
+                File oldFile = new File(
+                        uploadDir + product.getImageUrl().replace("/uploads", "")
+                );
+                if (oldFile.exists()) {
+                    oldFile.delete();
+                }
             }
 
             File productDir = new File(uploadDir, "products");
-            if (!productDir.exists()) productDir.mkdirs();
+            if (!productDir.exists()) {
+                productDir.mkdirs();
+            }
 
             String fileName = UUID.randomUUID() + "_" + image.getOriginalFilename();
             File destination = new File(productDir, fileName);
@@ -121,21 +165,30 @@ public class ProductService {
         productRepository.save(product);
     }
 
-    // ================= ADMIN — DELETE PRODUCT =================
+    // ======================================================
+    // ADMIN — DELETE PRODUCT
+    // ======================================================
     public void deleteProduct(Long id) {
 
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Product not found"));
 
         if (product.getImageUrl() != null) {
-            File imageFile = new File(uploadDir + product.getImageUrl().replace("/uploads", ""));
-            if (imageFile.exists()) imageFile.delete();
+            File imageFile = new File(
+                    uploadDir + product.getImageUrl().replace("/uploads", "")
+            );
+            if (imageFile.exists()) {
+                imageFile.delete();
+            }
         }
 
         productRepository.delete(product);
     }
 
-    // ================= MAPPER =================
+    // ======================================================
+    // MAPPER
+    // ======================================================
     private ProductResponse mapToDTO(Product product) {
 
         ProductResponse dto = new ProductResponse();
@@ -144,10 +197,18 @@ public class ProductService {
         dto.setDescription(product.getDescription());
         dto.setPrice(product.getPrice());
         dto.setQuantity(product.getQuantity());
+
         dto.setCategoryId(product.getCategory().getId());
         dto.setCategoryName(product.getCategory().getName());
-        dto.setImageUrl(product.getImageUrl());
 
+        // OPTIONAL: helpful for frontend breadcrumb
+        if (product.getCategory().getParent() != null) {
+            dto.setParentCategoryName(
+                    product.getCategory().getParent().getName()
+            );
+        }
+
+        dto.setImageUrl(product.getImageUrl());
         return dto;
     }
 }

@@ -23,7 +23,7 @@ public class Category {
 
 
 
-     //================= PARENT CATEGORY =================
+     //=================== PARENT CATEGORY =================
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_id")
     private Category parent;

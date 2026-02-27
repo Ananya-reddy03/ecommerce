@@ -11,8 +11,11 @@ public class ProductResponse {
     private String description;
     private BigDecimal price;
     private Integer quantity;
-    private String categoryName;
     private Long categoryId;
+    private String categoryName;
+
+    // ✅(for MEN / WOMEN / KIDS)
+    private String parentCategoryName;
     private String imageUrl;
 
 }

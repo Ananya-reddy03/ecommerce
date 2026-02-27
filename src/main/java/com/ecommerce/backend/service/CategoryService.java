@@ -11,7 +11,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Queue;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -134,4 +137,29 @@ public class CategoryService {
 
         return dto;
     }
+
+    // ================= INTERNAL — GET CATEGORY + ALL DESCENDANTS =================
+    @Transactional(readOnly = true)
+    public List<Category> getCategoryWithChildren(Category root) {
+
+        List<Category> result = new ArrayList<>();
+        Queue<Category> queue = new LinkedList<>();
+
+        queue.add(root);
+
+        while (!queue.isEmpty()) {
+            Category current = queue.poll();
+            result.add(current);
+
+            // 🔥 using findByParentId (your method)
+            List<Category> children =
+                    categoryRepository.findByParentId(current.getId());
+
+            queue.addAll(children);
+        }
+
+        return result;
+    }
+
+
 }

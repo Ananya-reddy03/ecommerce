@@ -36,14 +36,17 @@ public class OrderServiceImpl implements OrderService {
 
         String email = SecurityUtil.getCurrentUserEmail();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found"));
 
         Address address = addressRepository
                 .findByIdAndUserId(request.getAddressId(), user.getId())
-                .orElseThrow(() -> new BadRequestException("Invalid address"));
+                .orElseThrow(() ->
+                        new BadRequestException("Invalid address"));
 
         Cart cart = cartRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Cart not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Cart not found"));
 
         if (cart.getItems().isEmpty()) {
             throw new BadRequestException("Cart is empty");
@@ -53,7 +56,7 @@ public class OrderServiceImpl implements OrderService {
         order.setUser(user);
         order.setStatus(OrderStatus.PLACED);
 
-        // address snapshot
+        // 📦 Address snapshot
         order.setFullName(address.getFullName());
         order.setPhone(address.getPhone());
         order.setStreet(address.getStreet());
@@ -64,7 +67,6 @@ public class OrderServiceImpl implements OrderService {
         order.setCountry(address.getCountry());
 
         BigDecimal totalAmount = BigDecimal.ZERO;
-        List<OrderItem> orderItems = new ArrayList<>();
 
         for (CartItem cartItem : cart.getItems()) {
 
@@ -77,8 +79,9 @@ public class OrderServiceImpl implements OrderService {
                 );
             }
 
-            // reduce stock
+            // 🔻 Reduce stock
             product.setQuantity(product.getQuantity() - requestedQty);
+            productRepository.save(product);
 
             OrderItem item = new OrderItem();
             item.setOrder(order);
@@ -87,14 +90,14 @@ public class OrderServiceImpl implements OrderService {
             item.setPrice(product.getPrice());
             item.setQuantity(requestedQty);
 
-            orderItems.add(item);
+            order.getItems().add(item);
 
             totalAmount = totalAmount.add(
-                    product.getPrice().multiply(BigDecimal.valueOf(requestedQty))
+                    product.getPrice()
+                            .multiply(BigDecimal.valueOf(requestedQty))
             );
         }
 
-        order.setItems(orderItems);
         order.setTotalAmount(totalAmount);
 
         Order savedOrder = orderRepository.save(order);
@@ -105,43 +108,53 @@ public class OrderServiceImpl implements OrderService {
         return mapToResponse(savedOrder);
     }
 
-
+    // ================= USER → CANCEL ORDER =================
     @Override
     @Transactional
     public void cancelOrder(Long orderId) {
 
         String email = SecurityUtil.getCurrentUserEmail();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found"));
 
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Order not found"));
 
         if (!order.getUser().getId().equals(user.getId())) {
             throw new BadRequestException("Not allowed to cancel this order");
         }
 
-        if (order.getStatus() == OrderStatus.CANCELLED) {
-            throw new BadRequestException("Order already cancelled");
-        }
+        validateCancellable(order);
+
+        restoreStockAndCancel(order);
+    }
+
+    // ================= ADMIN → UPDATE ORDER STATUS =================
+    @Override
+    @Transactional
+    public void updateOrderStatus(Long orderId, OrderStatus status) {
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Order not found"));
 
         if (order.getStatus() == OrderStatus.DELIVERED) {
-            throw new BadRequestException("Delivered orders cannot be cancelled");
+            throw new BadRequestException(
+                    "Delivered orders cannot be modified");
         }
 
-        // restore stock
-        for (OrderItem item : order.getItems()) {
+        // 🔥 ADMIN CANCEL → restore stock
+        if (status == OrderStatus.CANCELLED &&
+                order.getStatus() != OrderStatus.CANCELLED) {
 
-            Product product = productRepository.findById(item.getProductId())
-                    .orElseThrow(() ->
-                            new ResourceNotFoundException(
-                                    "Product not found: " + item.getProductId()
-                            ));
-
-            product.setQuantity(product.getQuantity() + item.getQuantity());
+            restoreStockAndCancel(order);
+            return;
         }
 
-        order.setStatus(OrderStatus.CANCELLED);
+        order.setStatus(status);
+        orderRepository.save(order);
     }
 
     // ================= USER → VIEW OWN ORDERS =================
@@ -161,26 +174,8 @@ public class OrderServiceImpl implements OrderService {
     // ================= ADMIN → VIEW ALL ORDERS =================
     @Override
     public Page<OrderResponse> getAllOrders(Pageable pageable) {
-        return orderRepository
-                .findAll(pageable)
+        return orderRepository.findAll(pageable)
                 .map(this::mapToResponse);
-    }
-
-    // ================= ADMIN → UPDATE ORDER STATUS =================
-    @Override
-    public void updateOrderStatus(Long orderId, OrderStatus status) {
-
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Order not found"));
-
-        if (order.getStatus() == OrderStatus.DELIVERED) {
-            throw new BadRequestException(
-                    "Delivered orders cannot be modified");
-        }
-
-        order.setStatus(status);
-        orderRepository.save(order);
     }
 
     // ================= ADMIN → FILTER BY STATUS =================
@@ -205,6 +200,42 @@ public class OrderServiceImpl implements OrderService {
         return mapToResponse(order);
     }
 
+    // ================= SHARED LOGIC =================
+    private void restoreStockAndCancel(Order order) {
+
+        for (OrderItem item : order.getItems()) {
+
+            Product product = productRepository.findById(item.getProductId())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Product not found: " + item.getProductId()
+                            ));
+
+            product.setQuantity(
+                    product.getQuantity() + item.getQuantity()
+            );
+
+            productRepository.save(product);
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+        orderRepository.save(order);
+    }
+
+    private void validateCancellable(Order order) {
+
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new BadRequestException("Order already cancelled");
+        }
+
+        if (order.getStatus() == OrderStatus.SHIPPED ||
+                order.getStatus() == OrderStatus.DELIVERED) {
+            throw new BadRequestException(
+                    "Order cannot be cancelled at this stage"
+            );
+        }
+    }
+
     // ================= ENTITY → DTO MAPPER =================
     private OrderResponse mapToResponse(Order order) {
 
@@ -226,5 +257,4 @@ public class OrderServiceImpl implements OrderService {
                 items
         );
     }
-
 }

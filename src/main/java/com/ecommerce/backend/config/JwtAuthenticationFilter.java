@@ -44,7 +44,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
 
             String token = authHeader.substring(7); //0 to 7 we are skipping (*bearer) token
-            Claims claims = jwtUtil.extractClaims(token);
+            Claims claims = jwtUtil.extractClaims(token);  //token extraction
 
             String username = claims.getSubject();
             String role = claims.get("role", String.class);
